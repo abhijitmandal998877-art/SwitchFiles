@@ -24,9 +24,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: HistoryRepository
 
+    // Splash screen state
+    private val _showSplash = MutableStateFlow(true)
+    val showSplash: StateFlow<Boolean> = _showSplash.asStateFlow()
+
     init {
         val database = AppDatabase.getDatabase(application)
         repository = HistoryRepository(database.historyDao())
+        
+        // Initialize notification channel
+        com.example.util.NotificationHelper.initNotificationChannel(application)
+
+        // Dismiss splash screen after 2.5 seconds
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(2500)
+            _showSplash.value = false
+        }
     }
 
     // Dynamic Theme (Day/Night state)
@@ -159,8 +172,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     // Successful completion
-                    withContext(Dispatchers.IO) {
-                        val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                    val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                    val savedDest = withContext(Dispatchers.IO) {
                         repository.update(
                             ConversionHistory(
                                 id = historyId,
@@ -177,7 +190,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 progress = 100
                             )
                         )
+                        // Trigger local file copy auto-savings
+                        FileProcessor.autoSaveToDownloads(context, result.first)
                     }
+
+                    // System Notification Dispatcher
+                    val savedMessage = if (savedDest != null) "Saved to public Downloads/SwiftConvert." else "Saved to local workspace."
+                    com.example.util.NotificationHelper.showNotification(
+                        context,
+                        "Conversion Success",
+                        "\"${meta.name}\" changed to $target. $savedMessage"
+                    )
                 } catch (e: Exception) {
                     Log.e("MainViewModel", "Conversion failed", e)
                     progresses[uri] = -1 // Error flag
@@ -202,6 +225,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         )
                     }
+                    com.example.util.NotificationHelper.showNotification(
+                        context,
+                        "Conversion Failed",
+                        "\"${meta.name}\" to $target conversion could not complete."
+                    )
                 }
             }
 
@@ -317,8 +345,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     // Successful completion
-                    withContext(Dispatchers.IO) {
-                        val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                    val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                    val savedDest = withContext(Dispatchers.IO) {
                         repository.update(
                             ConversionHistory(
                                 id = historyId,
@@ -335,7 +363,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 progress = 100
                             )
                         )
+                        // Trigger local file copy auto-savings
+                        FileProcessor.autoSaveToDownloads(context, result.first)
                     }
+
+                    // System Notification Dispatcher
+                    val savedMessage = if (savedDest != null) "Saved to public Downloads/SwiftConvert." else "Saved to local space."
+                    com.example.util.NotificationHelper.showNotification(
+                        context,
+                        "Compression Success",
+                        "\"${meta.name}\" packed successfully. $savedMessage"
+                    )
                 } catch (e: Exception) {
                     Log.e("MainViewModel", "Compression failed", e)
                     progresses[uri] = -1 // Error flag
@@ -360,6 +398,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         )
                     }
+                    com.example.util.NotificationHelper.showNotification(
+                        context,
+                        "Compression Failed",
+                        "\"${meta.name}\" could not be compressed."
+                    )
                 }
             }
 
@@ -380,6 +423,123 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearAllHistory() {
         viewModelScope.launch(Dispatchers.IO) {
             repository.clearAll()
+        }
+    }
+
+    // ==========================================
+    // DEVELOPER CONTACT FORM STATE & LOGIC
+    // ==========================================
+    enum class ContactFormStatus {
+        IDLE,
+        VALIDATION_ERROR,
+        SUBMITTING,
+        SUCCESS,
+        ERROR
+    }
+
+    private val _contactName = MutableStateFlow("")
+    val contactName: StateFlow<String> = _contactName.asStateFlow()
+
+    private val _contactEmail = MutableStateFlow("")
+    val contactEmail: StateFlow<String> = _contactEmail.asStateFlow()
+
+    private val _contactMessage = MutableStateFlow("")
+    val contactMessage: StateFlow<String> = _contactMessage.asStateFlow()
+
+    private val _contactStatus = MutableStateFlow(ContactFormStatus.IDLE)
+    val contactStatus: StateFlow<ContactFormStatus> = _contactStatus.asStateFlow()
+
+    private val _contactFormError = MutableStateFlow("")
+    val contactFormError: StateFlow<String> = _contactFormError.asStateFlow()
+
+    fun updateContactName(name: String) {
+        _contactName.value = name
+        if (_contactStatus.value == ContactFormStatus.VALIDATION_ERROR) {
+            _contactStatus.value = ContactFormStatus.IDLE
+        }
+    }
+
+    fun updateContactEmail(email: String) {
+        _contactEmail.value = email
+        if (_contactStatus.value == ContactFormStatus.VALIDATION_ERROR) {
+            _contactStatus.value = ContactFormStatus.IDLE
+        }
+    }
+
+    fun updateContactMessage(msg: String) {
+        _contactMessage.value = msg
+        if (_contactStatus.value == ContactFormStatus.VALIDATION_ERROR) {
+            _contactStatus.value = ContactFormStatus.IDLE
+        }
+    }
+
+    fun clearContactForm() {
+        _contactName.value = ""
+        _contactEmail.value = ""
+        _contactMessage.value = ""
+        _contactStatus.value = ContactFormStatus.IDLE
+        _contactFormError.value = ""
+    }
+
+    fun submitContactForm() {
+        val name = _contactName.value.trim()
+        val email = _contactEmail.value.trim()
+        val msg = _contactMessage.value.trim()
+
+        if (name.isEmpty()) {
+            _contactFormError.value = "Name cannot be blank"
+            _contactStatus.value = ContactFormStatus.VALIDATION_ERROR
+            return
+        }
+
+        if (email.isEmpty()) {
+            _contactFormError.value = "Email cannot be blank"
+            _contactStatus.value = ContactFormStatus.VALIDATION_ERROR
+            return
+        }
+
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            _contactFormError.value = "Please enter a valid email address"
+            _contactStatus.value = ContactFormStatus.VALIDATION_ERROR
+            return
+        }
+
+        if (msg.isEmpty()) {
+            _contactFormError.value = "Message cannot be blank"
+            _contactStatus.value = ContactFormStatus.VALIDATION_ERROR
+            return
+        }
+
+        _contactStatus.value = ContactFormStatus.SUBMITTING
+        _contactFormError.value = ""
+
+        viewModelScope.launch {
+            try {
+                val service = com.example.data.network.NetworkClient.web3FormsService
+                val response = withContext(Dispatchers.IO) {
+                    service.submitContactForm(
+                        accessKey = "5d9fd1ad-b7e0-456e-b8cf-cb18afe74a03",
+                        name = name,
+                        email = email,
+                        message = msg
+                    )
+                }
+
+                if (response.isSuccessful) {
+                    _contactStatus.value = ContactFormStatus.SUCCESS
+                    // Keep form values temporarily or clear them based on elegant animation
+                    _contactName.value = ""
+                    _contactEmail.value = ""
+                    _contactMessage.value = ""
+                } else {
+                    _contactFormError.value = "Server error code: ${response.code()}"
+                    _contactStatus.value = ContactFormStatus.ERROR
+                }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Web3Forms submission failed", e)
+                _contactFormError.value = e.localizedMessage ?: "No active internet connection"
+                _contactStatus.value = ContactFormStatus.ERROR
+            }
         }
     }
 }

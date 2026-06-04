@@ -3,17 +3,31 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Centered within 66dp safe-zone (30 to 78 range) representing file transfer -->
+    
+    <!-- Source Document Card (Left-back) in electric blue -->
+    <path
+        android:fillColor="#00B0FF"
+        android:pathData="M32,32 H50 L58,40 V72 C58,74.2 56.2,76 54,76 H32 C29.8,76 28,74.2 28,72 V36 C28,33.8 29.8,32 32,32 Z" />
+    <!-- Folder/Document fold in darker blue shadow -->
+    <path
+        android:fillColor="#005B9F"
+        android:pathData="M50,32 V40 H58 Z" />
+
+    <!-- Destination Document Card (Right-front) in vibrant green -->
     <path
         android:fillColor="#00E676"
-        android:pathData="M34,30 H56 L68,42 V78 H34 Z" />
+        android:pathData="M50,42 H68 L76,50 V82 C76,84.2 74.2,86 72,86 H50 C47.8,86 46,84.2 46,82 V46 C46,43.8 47.8,42 50,42 Z" />
+    <!-- Fold for front document in darker green shadow -->
     <path
-        android:fillColor="#005122"
-        android:pathData="M56,30 V42 H68 Z" />
+        android:fillColor="#008E3A"
+        android:pathData="M68,42 V50 H76 Z" />
+
+    <!-- Overlapping transfer arrows (infinity format) in high contrast white -->
+    <!-- Center of canvas is (54,54) -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="3.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M44,58 H64 M60,52 L66,58 L60,64" />
+        android:pathData="M40,54 H64 M58,48 L64,54 L58,60" />
 </vector>
