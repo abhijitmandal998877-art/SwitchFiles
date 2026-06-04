@@ -46,6 +46,9 @@ fun HistoryScreen(
     val context = LocalContext.current
     val historyItems by viewModel.historyItems.collectAsState()
 
+    var showWipeDialog by remember { mutableStateOf(false) }
+    var itemToDelete by remember { mutableStateOf<ConversionHistory?>(null) }
+
     // Calculate metrics
     val totalProcessed = historyItems.size
     val totalSavedBytes = remember(historyItems) {
@@ -149,7 +152,7 @@ fun HistoryScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     TextButton(
-                        onClick = { viewModel.clearAllHistory() },
+                        onClick = { showWipeDialog = true },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
                         Icon(imageVector = Icons.Default.DeleteForever, contentDescription = "Clear entries")
@@ -164,7 +167,7 @@ fun HistoryScreen(
                 HistoryRowItem(
                     item = item,
                     onOpen = { shareOrOpenFile(context, item) },
-                    onDelete = { viewModel.deleteHistoryItem(item.id) }
+                    onDelete = { itemToDelete = item }
                 )
             }
         } else {
@@ -211,6 +214,93 @@ fun HistoryScreen(
                 }
             }
         }
+    }
+
+    // Material 3 Confirmation Dialogs
+    if (showWipeDialog) {
+        AlertDialog(
+            onDismissRequest = { showWipeDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = "Warning Logo",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Wipe All History?", fontWeight = FontWeight.Black, fontSize = 20.sp)
+                }
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to permanently erase all your processed files history logs? This action is irreversible.",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.clearAllHistory()
+                        showWipeDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Wipe Everything", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWipeDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+
+    if (itemToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { itemToDelete = null },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Delete Logo",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Delete History Record?", fontWeight = FontWeight.Black, fontSize = 20.sp)
+                }
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to delete the record for \"${itemToDelete?.sourceFileName}\"? This will remove its entry from your dashboard.",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        itemToDelete?.id?.let { viewModel.deleteHistoryItem(it) }
+                        itemToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Delete", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemToDelete = null }) {
+                    Text("Cancel")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
     }
 }
 

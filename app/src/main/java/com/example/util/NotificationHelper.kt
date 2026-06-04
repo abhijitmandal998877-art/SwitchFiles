@@ -45,7 +45,7 @@ object NotificationHelper {
 
         try {
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download_done) // system standard check logo
+                .setSmallIcon(com.example.R.mipmap.ic_launcher) // Set the actual branding application launcher icon
                 .setContentTitle(title)
                 .setContentText(content)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
