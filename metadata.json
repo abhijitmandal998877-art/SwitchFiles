@@ -1,0 +1,6 @@
+{
+  "name": "SwiftConvert",
+  "description": "A elegant and powerful batch file converter and size compressor supporting PDF, JPG, PNG, DOCX, and Excel files, complete with history logging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
