@@ -45,6 +45,8 @@ fun CompressorScreen(
     val compressionLevel by viewModel.compressionLevel.collectAsState()
     val isCompressing by viewModel.isCompressing.collectAsState()
     val compressionProgresses by viewModel.compressionProgresses.collectAsState()
+    val compressionMessage by viewModel.compressionMessage.collectAsState()
+    val compressionSuccess by viewModel.compressionSuccess.collectAsState()
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -62,6 +64,52 @@ fun CompressorScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Dynamic compression completion/error alert banner
+        compressionMessage?.let { msg ->
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (compressionSuccess == true)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
+                        else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f)
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (compressionSuccess == true) Icons.Default.CheckCircle else Icons.Default.Error,
+                            contentDescription = "Alert State Icon",
+                            tint = if (compressionSuccess == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = msg,
+                            fontSize = 13.sp,
+                            color = if (compressionSuccess == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        IconButton(
+                            onClick = { viewModel.dismissCompressionMessage() },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss Alert",
+                                tint = if (compressionSuccess == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Section Header Info
         item {
             Card(
@@ -97,7 +145,7 @@ fun CompressorScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Optimize PDF, JPG, PNG, DOCX, and EXCEL files. Select single or batch collections to save memory storage instantly.",
+                            text = "Optimize PDF, JPG, PNG, DOCX, EXCEL, and MP4/MKV video files. Select single or batch collections to save memory instantly.",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
@@ -156,7 +204,7 @@ fun CompressorScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Drag or Select images, documents or worksheets",
+                            text = "Supports images, PDFs, docs, sheets, & MP4/MKV videos",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center

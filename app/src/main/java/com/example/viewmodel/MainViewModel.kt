@@ -50,6 +50,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isDarkMode.value = !_isDarkMode.value
     }
 
+    // Interactive Screen Feedback System State Flow
+    private val _conversionMessage = MutableStateFlow<String?>(null)
+    val conversionMessage: StateFlow<String?> = _conversionMessage.asStateFlow()
+
+    private val _conversionSuccess = MutableStateFlow<Boolean?>(null) // true = success, false = fail
+    val conversionSuccess: StateFlow<Boolean?> = _conversionSuccess.asStateFlow()
+
+    fun dismissConversionMessage() {
+        _conversionMessage.value = null
+        _conversionSuccess.value = null
+    }
+
+    private val _compressionMessage = MutableStateFlow<String?>(null)
+    val compressionMessage: StateFlow<String?> = _compressionMessage.asStateFlow()
+
+    private val _compressionSuccess = MutableStateFlow<Boolean?>(null) // true = success, false = fail
+    val compressionSuccess: StateFlow<Boolean?> = _compressionSuccess.asStateFlow()
+
+    fun dismissCompressionMessage() {
+        _compressionMessage.value = null
+        _compressionSuccess.value = null
+    }
+
     // App Navigation state (0 = Convert, 1 = Compress, 2 = History)
     private val _selectedTab = MutableStateFlow(0)
     val selectedTab: StateFlow<Int> = _selectedTab.asStateFlow()
@@ -86,6 +109,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val conversionProgresses: StateFlow<Map<Uri, Int>> = _conversionProgresses.asStateFlow()
 
     fun setSelectedFiles(uris: List<Uri>, context: Context) {
+        dismissConversionMessage()
         _selectedUris.value = uris
         viewModelScope.launch(Dispatchers.IO) {
             val list = uris.mapNotNull { uri ->
@@ -100,6 +124,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearSelectedFiles() {
+        dismissConversionMessage()
         _selectedUris.value = emptyList()
         _selectedFilesMetadata.value = emptyList()
         _conversionProgresses.value = emptyMap()
@@ -196,6 +221,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                     // System Notification Dispatcher
                     val savedMessage = if (savedDest != null) "Saved to public Downloads/SwiftConvert." else "Saved to local workspace."
+                    _conversionMessage.value = "Success: \"${meta.name}\" changed to $target. $savedMessage"
+                    _conversionSuccess.value = true
                     com.example.util.NotificationHelper.showNotification(
                         context,
                         "Conversion Success",
@@ -225,6 +252,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         )
                     }
+                    _conversionMessage.value = "Failed: \"${meta.name}\" to $target conversion could not complete."
+                    _conversionSuccess.value = false
                     com.example.util.NotificationHelper.showNotification(
                         context,
                         "Conversion Failed",
@@ -234,7 +263,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             _isConverting.value = false
-            clearSelectedFiles()
+            _selectedUris.value = emptyList()
+            _selectedFilesMetadata.value = emptyList()
+            _conversionProgresses.value = emptyMap()
         }
     }
 
@@ -259,6 +290,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val compressionProgresses: StateFlow<Map<Uri, Int>> = _compressionProgresses.asStateFlow()
 
     fun setCompressFiles(uris: List<Uri>, context: Context) {
+        dismissCompressionMessage()
         _compressUris.value = uris
         viewModelScope.launch(Dispatchers.IO) {
             val list = uris.mapNotNull { uri ->
@@ -273,6 +305,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearCompressFiles() {
+        dismissCompressionMessage()
         _compressUris.value = emptyList()
         _compressFilesMetadata.value = emptyList()
         _compressionProgresses.value = emptyMap()
@@ -374,6 +407,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         "Compression Success",
                         "\"${meta.name}\" packed successfully. $savedMessage"
                     )
+                    _compressionMessage.value = "Success: \"${meta.name}\" packed successfully. $savedMessage"
+                    _compressionSuccess.value = true
                 } catch (e: Exception) {
                     Log.e("MainViewModel", "Compression failed", e)
                     progresses[uri] = -1 // Error flag
@@ -403,11 +438,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         "Compression Failed",
                         "\"${meta.name}\" could not be compressed."
                     )
+                    _compressionMessage.value = "Failed: \"${meta.name}\" could not be compressed."
+                    _compressionSuccess.value = false
                 }
             }
 
             _isCompressing.value = false
-            clearCompressFiles()
+            _compressUris.value = emptyList()
+            _compressFilesMetadata.value = emptyList()
+            _compressionProgresses.value = emptyMap()
         }
     }
 

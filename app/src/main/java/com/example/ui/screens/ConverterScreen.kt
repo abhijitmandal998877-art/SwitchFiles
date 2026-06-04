@@ -52,6 +52,8 @@ fun ConverterScreen(
     val targetFormat by viewModel.targetFormat.collectAsState()
     val isConverting by viewModel.isConverting.collectAsState()
     val conversionProgresses by viewModel.conversionProgresses.collectAsState()
+    val conversionMessage by viewModel.conversionMessage.collectAsState()
+    val conversionSuccess by viewModel.conversionSuccess.collectAsState()
 
     // Setup Document Picker for raw selection of multiple docs/images
     val filePickerLauncher = rememberLauncherForActivityResult(
@@ -92,6 +94,52 @@ fun ConverterScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Dynamic success/failure feedback alert banner
+        conversionMessage?.let { msg ->
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (conversionSuccess == true)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f)
+                        else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f)
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (conversionSuccess == true) Icons.Default.CheckCircle else Icons.Default.Error,
+                            contentDescription = "Alert State Icon",
+                            tint = if (conversionSuccess == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = msg,
+                            fontSize = 13.sp,
+                            color = if (conversionSuccess == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        IconButton(
+                            onClick = { viewModel.dismissConversionMessage() },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss Alert",
+                                tint = if (conversionSuccess == true) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // High-fidelity Description Card
         item {
             Card(
@@ -545,6 +593,7 @@ fun getIconForFormat(format: String): androidx.compose.ui.graphics.vector.ImageV
         "JPG", "PNG", "JPEG", "WEBP" -> Icons.Default.Image
         "DOC", "DOCX" -> Icons.Default.Description
         "XLSX", "XLS", "CSV", "EXCEL" -> Icons.Default.GridOn
+        "MP4", "MKV", "WEBM", "AVI", "MOV", "3GP" -> Icons.Default.VideoLibrary
         else -> Icons.Default.InsertDriveFile
     }
 }
