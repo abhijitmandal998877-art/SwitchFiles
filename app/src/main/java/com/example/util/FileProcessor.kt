@@ -130,20 +130,42 @@ object FileProcessor {
                     }
                 }
                 
-                onProgress(50)
+                onProgress(40)
 
                 val fileDescriptor = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
                 val renderer = PdfRenderer(fileDescriptor)
+                val pageCount = renderer.pageCount
                 
-                if (renderer.pageCount > 0) {
-                    val page = renderer.openPage(0) // Draw first page
-                    val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    page.close()
+                if (pageCount > 0) {
+                    // Render ALL pages
+                    for (i in 0 until pageCount) {
+                        val page = renderer.openPage(i)
+                        val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        page.close()
 
-                    onProgress(80)
-                    FileOutputStream(outputFile).use { out ->
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        val pageFileName = if (pageCount == 1) {
+                            "${baseName}_converted.jpg"
+                        } else {
+                            "${baseName}_page_${i + 1}.jpg"
+                        }
+                        val pageFile = File(outputFolder, pageFileName)
+                        FileOutputStream(pageFile).use { out ->
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        }
+                        
+                        // Copy/auto-save this specific page file dynamically to the gallery Downloads folder
+                        autoSaveToDownloads(context, pageFile.absolutePath)
+
+                        val currentProgress = 40 + ((i + 1).toFloat() / pageCount * 50).toInt()
+                        onProgress(currentProgress)
+                    }
+
+                    // Set standard output path for return
+                    val primaryFileName = if (pageCount == 1) "${baseName}_converted.jpg" else "${baseName}_page_1.jpg"
+                    val primaryFile = File(outputFolder, primaryFileName)
+                    if (outputFile.absolutePath != primaryFile.absolutePath && !outputFile.exists()) {
+                        primaryFile.copyTo(outputFile, overwrite = true)
                     }
                 } else {
                     throw Exception("PDF document has no pages.")
@@ -431,6 +453,59 @@ object FileProcessor {
             e.printStackTrace()
         }
         return null
+    }
+
+    fun convertMultipleImagesToPdf(
+        context: Context,
+        uris: List<Uri>,
+        onProgress: (Int) -> Unit
+    ): Pair<String, Long> {
+        if (uris.isEmpty()) throw Exception("No images selected for conversion.")
+        
+        val firstMeta = getMetadata(context, uris[0])
+        val baseName = if (firstMeta != null) {
+            if (firstMeta.name.lastIndexOf('.') != -1) {
+                firstMeta.name.substring(0, firstMeta.name.lastIndexOf('.'))
+            } else {
+                firstMeta.name
+            }
+        } else {
+            "merged_images"
+        }
+        val targetFileName = "${baseName}_merged.pdf"
+        val outputFolder = getOutputFolder(context, "converted")
+        val outputFile = File(outputFolder, targetFileName)
+
+        onProgress(10)
+        val pdfDocument = PdfDocument()
+
+        uris.forEachIndexed { index, uri ->
+            try {
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    val bitmap = BitmapFactory.decodeStream(inputStream)
+                    if (bitmap != null) {
+                        val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, index + 1).create()
+                        val page = pdfDocument.startPage(pageInfo)
+                        val canvas = page.canvas
+                        canvas.drawBitmap(bitmap, 0f, 0f, null)
+                        pdfDocument.finishPage(page)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            val progress = 10 + ((index + 1).toFloat() / uris.size * 70).toInt()
+            onProgress(progress)
+        }
+
+        onProgress(85)
+        FileOutputStream(outputFile).use { out ->
+            pdfDocument.writeTo(out)
+        }
+        pdfDocument.close()
+        onProgress(100)
+
+        return Pair(outputFile.absolutePath, outputFile.length())
     }
 
     private fun getMimeType(fileName: String): String {

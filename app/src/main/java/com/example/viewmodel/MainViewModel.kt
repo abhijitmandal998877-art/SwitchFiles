@@ -141,28 +141,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val progresses = uris.associateWith { 0 }.toMutableMap()
             _conversionProgresses.value = progresses
 
-            uris.forEachIndexed { index, uri ->
-                val meta = FileProcessor.getMetadata(context, uri)
-                if (meta == null) {
-                    progresses[uri] = 100
-                    _conversionProgresses.value = HashMap(progresses)
-                    return@forEachIndexed
-                }
+            val isAllImages = _selectedFilesMetadata.value.isNotEmpty() && _selectedFilesMetadata.value.all {
+                val fmt = it.format.uppercase()
+                fmt == "JPG" || fmt == "JPEG" || fmt == "PNG" || fmt == "WEBP"
+            }
 
-                // Insert into db as processing
+            if (target.uppercase() == "PDF" && uris.size > 1 && isAllImages) {
+                // Compile multiple images into one unified PDF doc
+                val firstMeta = _selectedFilesMetadata.value[0]
+                val baseName = if (firstMeta.name.contains('.')) firstMeta.name.substring(0, firstMeta.name.lastIndexOf('.')) else firstMeta.name
+                val mergedTargetName = "${baseName}_merged.pdf"
+                val totalRawSize = _selectedFilesMetadata.value.sumOf { it.size }
+
                 val historyId = withContext(Dispatchers.IO) {
-                    val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
                     repository.insert(
                         ConversionHistory(
-                            sourceFileName = meta.name,
-                            sourceFilePath = uri.toString(),
-                            sourceSize = meta.size,
-                            targetFileName = "${baseName}_converted.${target.lowercase()}",
+                            sourceFileName = "${uris.size} Selected Images",
+                            sourceFilePath = uris.joinToString(",") { it.toString() },
+                            sourceSize = totalRawSize,
+                            targetFileName = mergedTargetName,
                             targetFilePath = null,
                             targetSize = 0L,
                             operationType = "CONVERT",
-                            sourceFormat = meta.format,
-                            targetFormat = target,
+                            sourceFormat = "IMAGES",
+                            targetFormat = "PDF",
                             status = "PROCESSING",
                             progress = 10
                         )
@@ -171,23 +173,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 try {
                     val result = withContext(Dispatchers.IO) {
-                        FileProcessor.convert(context, uri, target) { fileProgress ->
+                        FileProcessor.convertMultipleImagesToPdf(context, uris) { fileProgress ->
                             viewModelScope.launch {
-                                progresses[uri] = fileProgress
+                                uris.forEach { u -> progresses[u] = fileProgress }
                                 _conversionProgresses.value = HashMap(progresses)
-                                
+
                                 // Update DB record progress
                                 val dbRecord = ConversionHistory(
                                     id = historyId,
-                                    sourceFileName = meta.name,
-                                    sourceFilePath = uri.toString(),
-                                    sourceSize = meta.size,
-                                    targetFileName = "${meta.name}_converted.${target.lowercase()}",
+                                    sourceFileName = "${uris.size} Selected Images",
+                                    sourceFilePath = uris.joinToString(",") { it.toString() },
+                                    sourceSize = totalRawSize,
+                                    targetFileName = mergedTargetName,
                                     targetFilePath = null,
                                     targetSize = 0,
                                     operationType = "CONVERT",
-                                    sourceFormat = meta.format,
-                                    targetFormat = target,
+                                    sourceFormat = "IMAGES",
+                                    targetFormat = "PDF",
                                     status = "PROCESSING",
                                     progress = fileProgress
                                 )
@@ -197,20 +199,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     // Successful completion
-                    val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
                     val savedDest = withContext(Dispatchers.IO) {
                         repository.update(
                             ConversionHistory(
                                 id = historyId,
-                                sourceFileName = meta.name,
-                                sourceFilePath = uri.toString(),
-                                sourceSize = meta.size,
-                                targetFileName = "${baseName}_converted.${target.lowercase()}",
+                                sourceFileName = "${uris.size} Selected Images",
+                                sourceFilePath = uris.joinToString(",") { it.toString() },
+                                sourceSize = totalRawSize,
+                                targetFileName = mergedTargetName,
                                 targetFilePath = result.first,
                                 targetSize = result.second,
                                 operationType = "CONVERT",
-                                sourceFormat = meta.format,
-                                targetFormat = target,
+                                sourceFormat = "IMAGES",
+                                targetFormat = "PDF",
                                 status = "SUCCESS",
                                 progress = 100
                             )
@@ -221,23 +222,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                     // System Notification Dispatcher
                     val savedMessage = if (savedDest != null) "Saved to public Downloads/SwiftConvert." else "Saved to local workspace."
-                    _conversionMessage.value = "Success: \"${meta.name}\" changed to $target. $savedMessage"
+                    _conversionMessage.value = "Success: ${uris.size} images merged to PDF. $savedMessage"
                     _conversionSuccess.value = true
                     com.example.util.NotificationHelper.showNotification(
                         context,
                         "Conversion Success",
-                        "\"${meta.name}\" changed to $target. $savedMessage"
+                        "${uris.size} images merged to PDF successfully. $savedMessage"
                     )
                 } catch (e: Exception) {
-                    Log.e("MainViewModel", "Conversion failed", e)
-                    progresses[uri] = -1 // Error flag
+                    Log.e("MainViewModel", "Merged conversion failed", e)
+                    uris.forEach { u -> progresses[u] = -1 }
                     _conversionProgresses.value = HashMap(progresses)
 
                     withContext(Dispatchers.IO) {
-                        val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
                         repository.update(
                             ConversionHistory(
                                 id = historyId,
+                                sourceFileName = "${uris.size} Selected Images",
+                                sourceFilePath = uris.joinToString(",") { it.toString() },
+                                sourceSize = totalRawSize,
+                                targetFileName = mergedTargetName,
+                                targetFilePath = null,
+                                targetSize = 0L,
+                                operationType = "CONVERT",
+                                sourceFormat = "IMAGES",
+                                targetFormat = "PDF",
+                                status = "FAILED",
+                                progress = 0
+                            )
+                        )
+                    }
+                    _conversionMessage.value = "Failed: Merging ${uris.size} images to PDF failed."
+                    _conversionSuccess.value = false
+                    com.example.util.NotificationHelper.showNotification(
+                        context,
+                        "Conversion Failed",
+                        "Merging images to PDF failed."
+                    )
+                }
+
+            } else {
+                // Loop standard separate file conversions
+                uris.forEachIndexed { index, uri ->
+                    val meta = FileProcessor.getMetadata(context, uri)
+                    if (meta == null) {
+                        progresses[uri] = 100
+                        _conversionProgresses.value = HashMap(progresses)
+                        return@forEachIndexed
+                    }
+
+                    // Insert into db as processing
+                    val historyId = withContext(Dispatchers.IO) {
+                        val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                        repository.insert(
+                            ConversionHistory(
                                 sourceFileName = meta.name,
                                 sourceFilePath = uri.toString(),
                                 sourceSize = meta.size,
@@ -247,18 +285,103 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 operationType = "CONVERT",
                                 sourceFormat = meta.format,
                                 targetFormat = target,
-                                status = "FAILED",
-                                progress = 0
+                                status = "PROCESSING",
+                                progress = 10
                             )
                         )
                     }
-                    _conversionMessage.value = "Failed: \"${meta.name}\" to $target conversion could not complete."
-                    _conversionSuccess.value = false
-                    com.example.util.NotificationHelper.showNotification(
-                        context,
-                        "Conversion Failed",
-                        "\"${meta.name}\" to $target conversion could not complete."
-                    )
+
+                    try {
+                        val result = withContext(Dispatchers.IO) {
+                            FileProcessor.convert(context, uri, target) { fileProgress ->
+                                viewModelScope.launch {
+                                    progresses[uri] = fileProgress
+                                    _conversionProgresses.value = HashMap(progresses)
+                                    
+                                    // Update DB record progress
+                                    val dbRecord = ConversionHistory(
+                                        id = historyId,
+                                        sourceFileName = meta.name,
+                                        sourceFilePath = uri.toString(),
+                                        sourceSize = meta.size,
+                                        targetFileName = "${meta.name}_converted.${target.lowercase()}",
+                                        targetFilePath = null,
+                                        targetSize = 0,
+                                        operationType = "CONVERT",
+                                        sourceFormat = meta.format,
+                                        targetFormat = target,
+                                        status = "PROCESSING",
+                                        progress = fileProgress
+                                    )
+                                    repository.update(dbRecord)
+                                }
+                            }
+                        }
+
+                        // Successful completion
+                        val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                        val savedDest = withContext(Dispatchers.IO) {
+                            repository.update(
+                                ConversionHistory(
+                                    id = historyId,
+                                    sourceFileName = meta.name,
+                                    sourceFilePath = uri.toString(),
+                                    sourceSize = meta.size,
+                                    targetFileName = "${baseName}_converted.${target.lowercase()}",
+                                    targetFilePath = result.first,
+                                    targetSize = result.second,
+                                    operationType = "CONVERT",
+                                    sourceFormat = meta.format,
+                                    targetFormat = target,
+                                    status = "SUCCESS",
+                                    progress = 100
+                                )
+                            )
+                            // Trigger local file copy auto-savings
+                            FileProcessor.autoSaveToDownloads(context, result.first)
+                        }
+
+                        // System Notification Dispatcher
+                        val savedMessage = if (savedDest != null) "Saved to public Downloads/SwiftConvert." else "Saved to local workspace."
+                        _conversionMessage.value = "Success: \"${meta.name}\" changed to $target. $savedMessage"
+                        _conversionSuccess.value = true
+                        com.example.util.NotificationHelper.showNotification(
+                            context,
+                            "Conversion Success",
+                            "\"${meta.name}\" changed to $target. $savedMessage"
+                        )
+                    } catch (e: Exception) {
+                        Log.e("MainViewModel", "Conversion failed", e)
+                        progresses[uri] = -1 // Error flag
+                        _conversionProgresses.value = HashMap(progresses)
+
+                        withContext(Dispatchers.IO) {
+                            val baseName = if (meta.name.contains('.')) meta.name.substring(0, meta.name.lastIndexOf('.')) else meta.name
+                            repository.update(
+                                ConversionHistory(
+                                    id = historyId,
+                                    sourceFileName = meta.name,
+                                    sourceFilePath = uri.toString(),
+                                    sourceSize = meta.size,
+                                    targetFileName = "${baseName}_converted.${target.lowercase()}",
+                                    targetFilePath = null,
+                                    targetSize = 0L,
+                                    operationType = "CONVERT",
+                                    sourceFormat = meta.format,
+                                    targetFormat = target,
+                                    status = "FAILED",
+                                    progress = 0
+                                )
+                            )
+                        }
+                        _conversionMessage.value = "Failed: \"${meta.name}\" to $target conversion could not complete."
+                        _conversionSuccess.value = false
+                        com.example.util.NotificationHelper.showNotification(
+                            context,
+                            "Conversion Failed",
+                            "\"${meta.name}\" to $target conversion could not complete."
+                        )
+                    }
                 }
             }
 
