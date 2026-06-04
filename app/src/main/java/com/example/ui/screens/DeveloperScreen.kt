@@ -1,9 +1,14 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -15,8 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -31,6 +36,7 @@ fun DeveloperScreen(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
 
     // Observe contact form state
@@ -45,114 +51,133 @@ fun DeveloperScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // Section header
-        Text(
-            text = "Developer & Contact Support",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Black,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        // HIGH POLISH DEVELOPER INFORMATION DETAILS CARD
+        // MAIN DEVELOPER CARD (As shown in screenshot)
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("developer_card"),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                containerColor = MaterialTheme.colorScheme.surface
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = CardDefaults.outlinedCardBorder().copy(
+                width = 1.dp,
+                brush = androidx.compose.ui.graphics.SolidColor(
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Header badge or decoration
+                // Header (Avatar badge + Developer Name & Title)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Start,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    // Profile Avatar "AM" inside purple/indigo circle matching image
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(30.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .size(68.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF9575CD)), // Beautiful medium purple
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Lead Architect",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            text = "AM",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
                         )
                     }
 
-                    Icon(
-                        imageVector = Icons.Default.AllInclusive,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Column {
+                        Text(
+                            text = "Abhijit Mandal",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Android Creator & Developer",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF673AB7) // Indigo-purple subtitle matching image
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                // Developer's Name
-                Text(
-                    text = "Abhijit Mandal",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Text(
-                    text = "Android / Kotlin Engineer",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-
-                // Detailed Details (Email, Instagram, Location)
-                DetailFieldRow(
-                    icon = Icons.Default.Email,
-                    label = "Email Address",
+                // Interactive Details Items (Email, Instagram, Maps)
+                DetailRowItem(
+                    icon = Icons.Outlined.Email,
+                    label = "EMAIL ADDRESS",
                     value = "imm.abhijit@gmail.com",
+                    onClick = {
+                        try {
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:imm.abhijit@gmail.com"))
+                            context.startActivity(Intent.createChooser(intent, "Send Email"))
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Email app not installed", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     testTag = "dev_email_field"
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                DetailFieldRow(
-                    icon = Icons.Default.Link,
-                    label = "Instagram",
+                DetailRowItem(
+                    icon = Icons.Outlined.AlternateEmail, // Matches closely with "@" instagram symbol
+                    label = "INSTAGRAM HANDLE",
                     value = "@imm.abhijit",
+                    onClick = {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/imm.abhijit"))
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Browser not found", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     testTag = "dev_instagram_field"
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                DetailFieldRow(
-                    icon = Icons.Default.Place,
-                    label = "Location",
+                DetailRowItem(
+                    icon = Icons.Outlined.Place,
+                    label = "HQ LOCATION",
                     value = "Rampurhat, Birbhum, WB",
+                    onClick = {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=Rampurhat,+Birbhum,+WB"))
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Map application not found", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     testTag = "dev_location_field"
                 )
             }
         }
 
-        // CONTACT FORM WITH WEB3FORMS API INTEGRATION
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // CONTACT SUPPORT SECTION LABLE
+        Text(
+            text = "Contact Support",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        // CONTACT FORM CARD
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,58 +186,58 @@ fun DeveloperScreen(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = CardDefaults.outlinedCardBorder().copy(
+                width = 1.dp,
+                brush = androidx.compose.ui.graphics.SolidColor(
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Get in Touch",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = "Have ideas or run into issues? Submit this form directly powered by Web3Forms API.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium
                 )
 
-                Text(
-                    text = "Fill the form below to wire direct messages to our team via Web3Forms API support.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
-                )
-
-                // Animation State Feedback Banner (Success / Validation Errors / Server Errors)
+                // Validation & Server states Feedback banners
                 AnimatedVisibility(
                     visible = contactStatus == MainViewModel.ContactFormStatus.SUCCESS,
                     enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    exit = scaleOut() + fadeOut()
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFE8F5E9)) // light green background
-                            .padding(12.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFE8F5E9)) // light green
+                            .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "Success tick icon",
+                                contentDescription = null,
                                 tint = Color(0xFF2E7D32),
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Submitted Successfully!",
+                                    text = "Success!",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF1B5E20)
                                 )
                                 Text(
-                                    text = "Your submission has been securely dispatched to Web3Forms API buffers.",
+                                    text = "Your submission has been securely dispatched through Web3Forms API.",
                                     fontSize = 11.sp,
                                     color = Color(0xFF1B5E20).copy(alpha = 0.8f)
                                 )
@@ -221,31 +246,29 @@ fun DeveloperScreen(
                     }
                 }
 
-                // Error State Feedback Banner
                 AnimatedVisibility(
                     visible = contactStatus == MainViewModel.ContactFormStatus.ERROR || contactStatus == MainViewModel.ContactFormStatus.VALIDATION_ERROR,
                     enter = slideInVertically() + fadeIn(),
-                    exit = slideOutVertically() + fadeOut(),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    exit = slideOutVertically() + fadeOut()
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.errorContainer)
-                            .padding(12.dp)
+                            .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Warning,
-                                contentDescription = "Alert logo",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = if (contactStatus == MainViewModel.ContactFormStatus.VALIDATION_ERROR) "Validation issue found!" else "Dispatch failed!",
+                                    text = if (contactStatus == MainViewModel.ContactFormStatus.VALIDATION_ERROR) "Validation Error" else "Dispatch Error",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onErrorContainer
@@ -260,15 +283,16 @@ fun DeveloperScreen(
                     }
                 }
 
-                // Input fields: Name, Email, Message
+                // Name text field matching screenshot design
                 OutlinedTextField(
                     value = contactName,
                     onValueChange = { viewModel.updateContactName(it) },
-                    label = { Text("Name") },
+                    placeholder = { Text("Your Name", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.AccountBox,
-                            contentDescription = "Contact user label"
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "User icon",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
                     },
                     modifier = Modifier
@@ -276,23 +300,27 @@ fun DeveloperScreen(
                         .testTag("contact_field_name"),
                     singleLine = true,
                     enabled = contactStatus != MainViewModel.ContactFormStatus.SUBMITTING,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text,
                         imeAction = ImeAction.Next
                     )
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
+                // Email Address text field matching screenshot
                 OutlinedTextField(
                     value = contactEmail,
                     onValueChange = { viewModel.updateContactEmail(it) },
-                    label = { Text("Email Address") },
+                    placeholder = { Text("Your Email Address", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.MailOutline,
-                            contentDescription = "Contact email label"
+                            imageVector = Icons.Default.Email,
+                            contentDescription = "Email icon",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
                     },
                     modifier = Modifier
@@ -300,51 +328,59 @@ fun DeveloperScreen(
                         .testTag("contact_field_email"),
                     singleLine = true,
                     enabled = contactStatus != MainViewModel.ContactFormStatus.SUBMITTING,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next
                     )
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
+                // Message text field matching screenshot
                 OutlinedTextField(
                     value = contactMessage,
                     onValueChange = { viewModel.updateContactMessage(it) },
-                    label = { Text("Your Message") },
+                    placeholder = { Text("Message details", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Comment,
-                            contentDescription = "Contact comments label"
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "Message icon info-circle",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(120.dp)
+                        .height(130.dp)
                         .testTag("contact_field_message"),
                     enabled = contactStatus != MainViewModel.ContactFormStatus.SUBMITTING,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text,
                         imeAction = ImeAction.Done
                     )
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                // SUBMIT BUTTON (with elegant animations/states)
+                // Beautiful submit button styled identically to screenshot
                 Button(
                     onClick = { viewModel.submitContactForm() },
                     enabled = contactStatus != MainViewModel.ContactFormStatus.SUBMITTING,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        containerColor = Color(0xFF673AB7), // Vibrant Purple matching image
+                        contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(56.dp)
                         .testTag("contact_submit_button")
                 ) {
                     AnimatedContent(
@@ -358,7 +394,7 @@ fun DeveloperScreen(
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     CircularProgressIndicator(
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        color = Color.White,
                                         modifier = Modifier.size(20.dp),
                                         strokeWidth = 2.dp
                                     )
@@ -366,7 +402,7 @@ fun DeveloperScreen(
                                     Text(
                                         text = "Connecting Servers...",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
+                                        fontSize = 16.sp
                                     )
                                 }
                             }
@@ -382,9 +418,9 @@ fun DeveloperScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Submit Details",
+                                        text = "Send Message",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
+                                        fontSize = 16.sp
                                     )
                                 }
                             }
@@ -397,48 +433,60 @@ fun DeveloperScreen(
 }
 
 @Composable
-fun DetailFieldRow(
+fun DetailRowItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     value: String,
+    onClick: () -> Unit,
     testTag: String
 ) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+        ),
+        border = CardDefaults.outlinedCardBorder().copy(
+            width = 1.dp,
+            brush = androidx.compose.ui.graphics.SolidColor(
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            )
+        )
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(18.dp)
+                tint = Color(0xFF673AB7), // Indigo-purple icon match!
+                modifier = Modifier.size(24.dp)
             )
-        }
 
-        Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(18.dp))
 
-        Column {
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Light,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-            )
-            Text(
-                text = value,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column {
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    letterSpacing = 0.5.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = value,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
